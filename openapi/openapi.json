@@ -1,0 +1,2240 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Tender Radar data API",
+    "version": "1.0",
+    "description": "Tender Radar's aggregated tenders — Prozorro, Ukrainian commercial platforms and\ncompany portals, TED and national EU/UK portals, UN and EBRD notices — for your own systems.\n\n**Authentication:** `Authorization: Bearer rdr_live_…`. Keys are created by the organisation's\nowner or admin in Radar → Налаштування → API and are shown once.\n\n**Incremental sync:** `GET /v1/data/tenders` returns rows in (updated_at, id) order with an opaque\n`next_cursor`. Follow it while `has_more` is true; keep the last one and send it again later (with\n`status=any`) to get only what was created or changed since. Changes still being written are held\nback until committed, so there are no gaps and no repeats of the same version.\n\n**Limits:** 120 requests per minute per key and 100 000 tender rows per UTC day per organisation\n(raised on request). Headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`,\n`X-RateLimit-Rows-Limit`, `X-RateLimit-Rows-Remaining`; a 429 also has `Retry-After`.\n\n**Prozorro Market and frameworks:** a purchase made under a Prozorro framework (a\n«qualification», public id `UA-F-2021-09-09-000001-b`) is found with `framework=` (the public\nid, the framework's uuid or its agreement uuid; repeat or comma-separate, up to 50) and\n`procedure=` (for example `priceQuotation`). Every tender has `frameworks`: the frameworks it is\nbought under. Look them up with `GET /v1/data/frameworks`. Send `status=any` to get purchases of\nevery status, not only the open ones. A tender stored before this feature gets its agreement in a\none-off pass that does not change `updated_at`: a first full pull with `framework=` (no cursor)\nreturns it, a cursor saved earlier does not. Twice-a-day sync: keep the last `next_cursor` as\nabove.\n\n**Errors:** `{\"code\", \"message\", \"detail\"}` — 401 `missing_api_key` / `invalid_api_key` /\n`api_key_revoked`, 402 `api_plan_required`, 400 `invalid_cursor` / `unknown_framework`,\n404 `tender_not_found`, 422 invalid parameter, 429 `rate_limited` / `daily_rows_exceeded`.\n"
+  },
+  "servers": [
+    {
+      "url": "https://metadani.com"
+    }
+  ],
+  "tags": [
+    {
+      "name": "data",
+      "description": "Tenders and reference data"
+    }
+  ],
+  "paths": {
+    "/v1/data/tenders": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Tenders, filtered, in sync order (JSON, CSV or Excel)",
+        "operationId": "tenders_v1_data_tenders_get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Free text; \"exact phrase\", -word excludes",
+              "title": "Q"
+            },
+            "description": "Free text; \"exact phrase\", -word excludes"
+          },
+          {
+            "name": "cpv",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "CPV codes or 2–8 digit prefixes (repeat or comma-separate)",
+              "default": [],
+              "title": "Cpv"
+            },
+            "description": "CPV codes or 2–8 digit prefixes (repeat or comma-separate)"
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "ISO 3166-1 alpha-2 (`UA`, `PL`, `GB`; `EU` = TED)",
+              "default": [],
+              "title": "Country"
+            },
+            "description": "ISO 3166-1 alpha-2 (`UA`, `PL`, `GB`; `EU` = TED)"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Source codes, see /v1/data/sources",
+              "default": [],
+              "title": "Source"
+            },
+            "description": "Source codes, see /v1/data/sources"
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Company group slugs, see /v1/data/buyer-groups",
+              "default": [],
+              "title": "Group"
+            },
+            "description": "Company group slugs, see /v1/data/buyer-groups"
+          },
+          {
+            "name": "buyer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Buyer EDRPOU / national company id (or a Radar buyer id)",
+              "default": [],
+              "title": "Buyer"
+            },
+            "description": "Buyer EDRPOU / national company id (or a Radar buyer id)"
+          },
+          {
+            "name": "framework",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Prozorro frameworks (qualifications): the public id `UA-F-…`, the framework uuid or its agreement uuid, see /v1/data/frameworks (repeat or comma-separate, up to 50)",
+              "default": [],
+              "title": "Framework"
+            },
+            "description": "Prozorro frameworks (qualifications): the public id `UA-F-…`, the framework uuid or its agreement uuid, see /v1/data/frameworks (repeat or comma-separate, up to 50)"
+          },
+          {
+            "name": "procedure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Procedure codes as the source names them, e.g. `priceQuotation` (Prozorro Market); case-insensitive",
+              "default": [],
+              "title": "Procedure"
+            },
+            "description": "Procedure codes as the source names them, e.g. `priceQuotation` (Prozorro Market); case-insensitive"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "`open` (default: biddable, deadline not passed), `any`, or statuses: planned, active, enquiry, tendering, auction, qualification, awarded, complete, cancelled, unsuccessful, closed_by_deadline, withdrawn_from_hub, notice, non_competitive",
+              "default": [],
+              "title": "Status"
+            },
+            "description": "`open` (default: biddable, deadline not passed), `any`, or statuses: planned, active, enquiry, tendering, auction, qualification, awarded, complete, cancelled, unsuccessful, closed_by_deadline, withdrawn_from_hub, notice, non_competitive"
+          },
+          {
+            "name": "value_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In the tender's currency",
+              "title": "Value Min"
+            },
+            "description": "In the tender's currency"
+          },
+          {
+            "name": "value_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In the tender's currency",
+              "title": "Value Max"
+            },
+            "description": "In the tender's currency"
+          },
+          {
+            "name": "deadline_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601",
+              "title": "Deadline From"
+            },
+            "description": "ISO 8601"
+          },
+          {
+            "name": "deadline_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601",
+              "title": "Deadline To"
+            },
+            "description": "ISO 8601"
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601: only tenders created or changed at or after this moment",
+              "title": "Updated Since"
+            },
+            "description": "ISO 8601: only tenders created or changed at or after this moment"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous answer",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous answer"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Rows per page, up to 500",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Rows per page, up to 500"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "uk",
+                "ru",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of CPV names, procedure labels and source names",
+              "default": "uk",
+              "title": "Lang"
+            },
+            "description": "Language of CPV names, procedure labels and source names"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv",
+                "xlsx"
+              ],
+              "type": "string",
+              "description": "json, csv or xlsx (Excel)",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "json, csv or xlsx (Excel)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON by default; `format=csv` gives CSV for a program, `format=xlsx` a formatted Excel workbook for a person (one row per item, headers in `lang`); both carry the cursor in the `X-Next-Cursor` / `X-Has-More` headers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenderList"
+                }
+              },
+              "text/csv": {
+                "example": "id,number,title,status,…\r\n0d6f…,UA-2026-…,…\r\n"
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_cursor",
+                  "message": "the cursor is not one of ours",
+                  "detail": "the cursor is not one of ours"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/tenders/{tender_id}": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "One tender",
+        "operationId": "tender_v1_data_tenders__tender_id__get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tender_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The tender's `id`",
+              "title": "Tender Id"
+            },
+            "description": "The tender's `id`"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "uk",
+                "ru",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of CPV names, procedure labels and source names",
+              "default": "uk",
+              "title": "Lang"
+            },
+            "description": "Language of CPV names, procedure labels and source names"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataTender"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "tender_not_found",
+                  "message": "no such tender",
+                  "detail": "no such tender"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/sources": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Every source: how fresh it is and how many open tenders it has",
+        "operationId": "sources_v1_data_sources_get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "uk",
+                "ru",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of CPV names, procedure labels and source names",
+              "default": "uk",
+              "title": "Lang"
+            },
+            "description": "Language of CPV names, procedure labels and source names"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/buyer-groups": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Company groups (holdings) and their member companies",
+        "operationId": "groups_v1_data_buyer_groups_get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "uk",
+                "ru",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of CPV names, procedure labels and source names",
+              "default": "uk",
+              "title": "Lang"
+            },
+            "description": "Language of CPV names, procedure labels and source names"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/cpv": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Look up CPV codes by code prefix or words",
+        "operationId": "cpv_lookup_v1_data_cpv_get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "`4526` or `покрівля`",
+              "title": "Q"
+            },
+            "description": "`4526` or `покрівля`"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "uk",
+                "ru",
+                "en"
+              ],
+              "type": "string",
+              "description": "Language of CPV names, procedure labels and source names",
+              "default": "uk",
+              "title": "Lang"
+            },
+            "description": "Language of CPV names, procedure labels and source names"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "At most 50",
+              "default": 15,
+              "title": "Limit"
+            },
+            "description": "At most 50"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CpvList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/frameworks": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Prozorro frameworks (qualifications): look up the id for `framework=`",
+        "operationId": "frameworks_v1_data_frameworks_get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the title, the `UA-F-…` id or the CPV code",
+              "title": "Q"
+            },
+            "description": "Part of the title, the `UA-F-…` id or the CPV code"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most 1000",
+              "default": 1000,
+              "title": "Limit"
+            },
+            "description": "At most 1000"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameworkList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/usage": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "This key, its limits and today's usage",
+        "operationId": "usage_v1_data_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/radar__api__routes__data__UsageOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                },
+                "example": {
+                  "code": "invalid_api_key",
+                  "message": "unknown API key",
+                  "detail": "unknown API key"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                },
+                "example": {
+                  "code": "api_plan_required",
+                  "message": "the organisation has no active API plan",
+                  "detail": "the organisation has no active API plan"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                },
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests per minute",
+                  "detail": "too many requests per minute"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Code": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "Code"
+      },
+      "Copy": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "url"
+        ],
+        "title": "Copy"
+      },
+      "Cpv": {
+        "properties": {
+          "main": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Code"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extra": {
+            "items": {
+              "$ref": "#/components/schemas/Code"
+            },
+            "type": "array",
+            "title": "Extra"
+          }
+        },
+        "type": "object",
+        "required": [
+          "main",
+          "extra"
+        ],
+        "title": "Cpv"
+      },
+      "CpvEntry": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names",
+            "description": "uk / en / ru"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "names"
+        ],
+        "title": "CpvEntry"
+      },
+      "CpvList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CpvEntry"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "CpvList"
+      },
+      "DataBuyer": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "edrpou": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edrpou",
+            "description": "EDRPOU in Ukraine, the national company id elsewhere"
+          },
+          "scheme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheme"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "locality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locality"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "edrpou",
+          "scheme",
+          "region",
+          "locality"
+        ],
+        "title": "DataBuyer"
+      },
+      "DataFramework": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Use it as `framework=` in /v1/data/tenders"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "cpv": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpv",
+            "description": "The framework's CPV code"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id",
+            "description": "The agreement purchases under it carry"
+          },
+          "framework_id": {
+            "type": "string",
+            "title": "Framework Id",
+            "description": "The Prozorro framework uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "cpv",
+          "status",
+          "agreement_id",
+          "framework_id"
+        ],
+        "title": "DataFramework"
+      },
+      "DataGroup": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Use it as `group=` in /v1/data/tenders"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMember"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "aliases",
+          "members"
+        ],
+        "title": "DataGroup"
+      },
+      "DataSource": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "segment": {
+            "type": "string",
+            "title": "Segment",
+            "description": "ua_public | ua_commercial | eu | national | international"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "How it is read: api | ocds | rss | html"
+          },
+          "schedule_minutes": {
+            "type": "integer",
+            "title": "Schedule Minutes",
+            "description": "How often Radar reads it"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At",
+            "description": "The last complete successful read"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ok | silent | failing | never_run | inactive"
+          },
+          "open_tenders": {
+            "type": "integer",
+            "title": "Open Tenders",
+            "description": "Open tenders from this source now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "country",
+          "segment",
+          "kind",
+          "schedule_minutes",
+          "last_success_at",
+          "status",
+          "open_tenders"
+        ],
+        "title": "DataSource"
+      },
+      "DataSourceRef": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DataSourceRef"
+      },
+      "DataTender": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "The number people quote: Prozorro UA-…, the portal's own"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "title_translated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Translated",
+            "description": "Machine translation into `lang`, if any"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TenderStatus"
+          },
+          "status_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Source",
+            "description": "The status as the source wrote it"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/DataBuyer"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DataSourceRef"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The tender on its platform"
+          },
+          "also_on": {
+            "items": {
+              "$ref": "#/components/schemas/Copy"
+            },
+            "type": "array",
+            "title": "Also On",
+            "description": "The same tender on other platforms"
+          },
+          "cpv": {
+            "$ref": "#/components/schemas/Cpv"
+          },
+          "value": {
+            "$ref": "#/components/schemas/Value"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "description": "The buyer's time zone (IANA)"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submission_start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enquiry_end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submission_deadline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "auction_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Moment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lots": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Lots"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The items (positions): `description`, `quantity` (a decimal string), `unit`, `cpv`, `lot_id`, `delivery_region`, `delivery_locality`, `delivery_end`, and for a Prozorro Market purchase `catalog_profile` / `catalog_category`: the catalogue position the buyer picked for the item (null when none), `catalog_requirements`: its technical requirements by requirement group, and `catalog_products`: the catalogue products one may bid with (`id`, `title`, `brand`; the active products of the category that meet the requirements, one per name). The VAT flag is `value.vat_included` (null when the source does not say)."
+          },
+          "documents": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkRef"
+            },
+            "type": "array",
+            "title": "Frameworks",
+            "description": "The Prozorro frameworks (qualifications) the purchase is made under, from the agreement in the tender; empty when it has none or the framework is not known yet"
+          },
+          "radar_url": {
+            "type": "string",
+            "title": "Radar Url",
+            "description": "The tender card in Radar"
+          },
+          "bid_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bid Url",
+            "description": "Where to submit a bid: the Prozorro tender on PlayTender, an accredited Prozorro platform; null for a tender not on Prozorro"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "title": "First Seen At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At",
+            "description": "Last change of anything above (sync order)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "title",
+          "title_translated",
+          "description",
+          "language",
+          "status",
+          "status_source",
+          "procedure",
+          "buyer",
+          "country",
+          "region",
+          "source",
+          "url",
+          "also_on",
+          "cpv",
+          "value",
+          "time_zone",
+          "published_at",
+          "submission_start",
+          "enquiry_end",
+          "submission_deadline",
+          "auction_at",
+          "lots",
+          "items",
+          "documents",
+          "radar_url",
+          "first_seen_at",
+          "updated_at"
+        ],
+        "title": "DataTender",
+        "examples": [
+          {
+            "also_on": [],
+            "buyer": {
+              "edrpou": "01993507",
+              "locality": "Київ",
+              "name": "Київська міська лікарня № 1",
+              "region": "м. Київ",
+              "scheme": "UA-EDR"
+            },
+            "country": "UA",
+            "cpv": {
+              "extra": [],
+              "main": {
+                "code": "45261000",
+                "name": "Покрівельні роботи"
+              }
+            },
+            "description": "Ремонт покрівлі корпусу № 2",
+            "documents": [
+              {
+                "title": "Тендерна документація.pdf",
+                "url": "https://…"
+              }
+            ],
+            "first_seen_at": "2026-10-11T07:16:40Z",
+            "id": "0d6f4f7e-1c3b-4a51-9b7e-5b9b1f0c2a11",
+            "items": [
+              {
+                "cpv": "45261000",
+                "description": "Покрівельні роботи",
+                "quantity": "1",
+                "unit": "послуга"
+              }
+            ],
+            "language": "uk",
+            "lots": [],
+            "number": "UA-2026-10-11-000337-a",
+            "procedure": {
+              "code": "aboveThreshold",
+              "label": "Відкриті торги з особливостями"
+            },
+            "published_at": {
+              "local": "2026-10-11T10:15:00+03:00",
+              "utc": "2026-10-11T07:15:00Z"
+            },
+            "radar_url": "https://app.metadani.com/uk/app/tenders/0d6f4f7e-1c3b-4a51-9b7e-5b9b1f0c2a11",
+            "region": "м. Київ",
+            "source": {
+              "code": "prozorro",
+              "name": "Prozorro"
+            },
+            "status": "tendering",
+            "status_source": "active.tendering",
+            "submission_deadline": {
+              "local": "2026-10-21T00:00:00+03:00",
+              "utc": "2026-10-20T21:00:00Z"
+            },
+            "submission_start": {
+              "local": "2026-10-11T10:15:00+03:00",
+              "utc": "2026-10-11T07:15:00Z"
+            },
+            "time_zone": "Europe/Kyiv",
+            "title": "Капітальний ремонт покрівлі",
+            "updated_at": "2026-10-11T19:31:02.123456Z",
+            "url": "https://prozorro.gov.ua/tender/UA-2026-10-11-000337-a",
+            "value": {
+              "amount": 1250000.0,
+              "currency": "UAH",
+              "vat_included": true
+            }
+          }
+        ]
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "detail"
+        ],
+        "title": "ErrorOut"
+      },
+      "FrameworkList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DataFramework"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "FrameworkList"
+      },
+      "FrameworkRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The framework's public id, `UA-F-2021-09-09-000001-b`"
+          },
+          "agreement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Id",
+            "description": "Its Prozorro agreement, as in the tender"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "agreement_id",
+          "title"
+        ],
+        "title": "FrameworkRef"
+      },
+      "GroupList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DataGroup"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "GroupList"
+      },
+      "GroupMember": {
+        "properties": {
+          "edrpou": {
+            "type": "string",
+            "title": "Edrpou"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edrpou",
+          "name"
+        ],
+        "title": "GroupMember"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Moment": {
+        "properties": {
+          "local": {
+            "type": "string",
+            "title": "Local",
+            "description": "ISO 8601 with the offset of the buyer's time zone"
+          },
+          "utc": {
+            "type": "string",
+            "title": "Utc",
+            "description": "ISO 8601 in UTC (`Z`)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local",
+          "utc"
+        ],
+        "title": "Moment"
+      },
+      "Procedure": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "As the source names it"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Human name in `lang`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "Procedure"
+      },
+      "SourceList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DataSource"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "SourceList"
+      },
+      "TenderList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DataTender"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "next_cursor": {
+            "type": "string",
+            "title": "Next Cursor",
+            "description": "Send it as `cursor` to continue; keep the last one to get later changes"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More",
+            "description": "True: more rows are ready now, fetch the next page"
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of",
+            "description": "Everything changed before this moment is included"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "next_cursor",
+          "has_more",
+          "as_of"
+        ],
+        "title": "TenderList"
+      },
+      "TenderStatus": {
+        "type": "string",
+        "enum": [
+          "planned",
+          "active",
+          "enquiry",
+          "tendering",
+          "auction",
+          "qualification",
+          "awarded",
+          "complete",
+          "cancelled",
+          "unsuccessful",
+          "closed_by_deadline",
+          "withdrawn_from_hub",
+          "notice",
+          "non_competitive"
+        ],
+        "title": "TenderStatus"
+      },
+      "UsageKey": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "prefix"
+        ],
+        "title": "UsageKey"
+      },
+      "UsageLimits": {
+        "properties": {
+          "requests_per_minute": {
+            "type": "integer",
+            "title": "Requests Per Minute"
+          },
+          "rows_per_day": {
+            "type": "integer",
+            "title": "Rows Per Day"
+          },
+          "max_page": {
+            "type": "integer",
+            "title": "Max Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requests_per_minute",
+          "rows_per_day",
+          "max_page"
+        ],
+        "title": "UsageLimits"
+      },
+      "UsageToday": {
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "title": "Requests"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "rows_remaining": {
+            "type": "integer",
+            "title": "Rows Remaining"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requests",
+          "rows",
+          "rows_remaining"
+        ],
+        "title": "UsageToday"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Value": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "vat_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Included"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency",
+          "vat_included"
+        ],
+        "title": "Value"
+      },
+      "radar__api__routes__data__UsageOut": {
+        "properties": {
+          "org": {
+            "type": "string",
+            "title": "Org"
+          },
+          "key": {
+            "$ref": "#/components/schemas/UsageKey"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/UsageLimits"
+          },
+          "today": {
+            "$ref": "#/components/schemas/UsageToday"
+          },
+          "subscription_status": {
+            "type": "string",
+            "title": "Subscription Status"
+          },
+          "trial_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "org",
+          "key",
+          "limits",
+          "today",
+          "subscription_status",
+          "trial_until"
+        ],
+        "title": "UsageOut"
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "http",
+        "description": "The organisation's data API key",
+        "scheme": "bearer",
+        "bearerFormat": "rdr_live_…"
+      }
+    }
+  }
+}

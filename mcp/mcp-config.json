@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "metadani-radar": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://metadani.com/v1/mcp", "--header", "Authorization: Bearer rdr_live_…"]
+    }
+  }
+}
