@@ -66,6 +66,12 @@ Base URL: `https://metadani.com/v1/data`
 | GET | `/usage` | Your key, limits and today's usage |
 | GET | `/openapi.json` | OpenAPI 3 schema, no key needed |
 
+## Open data reports
+
+Monthly snapshots of public procurement notices built from the same data, published on Zenodo under CC BY 4.0:
+
+- [Public procurement notices in Europe, 1–20 December 2026](https://doi.org/10.5281/zenodo.25477775). Notices by country, CPV division and week, values and time to deadline for 39 European countries, Moldova and Ukraine. DOI: `10.5281/zenodo.25477775`.
+
 ## About Metadani
 
 Metadani (ТОВ «Метадані») is a tender search, procurement analytics and tender CRM platform for suppliers in Ukraine and Europe.
