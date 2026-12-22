@@ -70,7 +70,7 @@ Base URL: `https://metadani.com/v1/data`
 
 Monthly snapshots of public procurement notices built from the same data, published on Zenodo under CC BY 4.0:
 
-- [Public procurement notices in Europe, 1–20 December 2026](https://doi.org/10.5281/zenodo.25477775). Notices by country, CPV division and week, values and time to deadline for 39 European countries, Moldova and Ukraine. DOI: `10.5281/zenodo.25477775`.
+- [Public procurement notices in Europe, 1–20 December 2026](https://doi.org/10.5281/zenodo.25477775). Notices by country, CPV division and week, values and time to deadline for 39 European countries, Moldova and Ukraine. DOI: `10.5281/zenodo.25477775`. Mirrors: [Hugging Face](https://huggingface.co/datasets/metadani/europe-procurement-notices-2026-12), [Kaggle](https://www.kaggle.com/datasets/metadani/public-procurement-notices-in-europe-dec-2026).
 
 ## About Metadani
 
